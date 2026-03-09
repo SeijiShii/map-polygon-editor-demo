@@ -1,10 +1,11 @@
-import type { StorageAdapter, ChangeSet, PersistedDraft, DraftID, Area } from 'map-polygon-editor'
+import type { StorageAdapter, ChangeSet, PersistedDraft, DraftID, MapPolygon, Group } from 'map-polygon-editor'
 
 export class IpcStorageAdapter implements StorageAdapter {
-  async loadAll(): Promise<{ areas: Area[]; drafts: PersistedDraft[] }> {
+  async loadAll(): Promise<{ polygons: MapPolygon[]; groups: Group[]; drafts: PersistedDraft[] }> {
     const data = await window.api.loadAll()
     return {
-      areas: (data.areas as Area[]) ?? [],
+      polygons: (data.polygons as MapPolygon[]) ?? [],
+      groups: (data.groups as Group[]) ?? [],
       drafts: (data.drafts as PersistedDraft[]) ?? []
     }
   }

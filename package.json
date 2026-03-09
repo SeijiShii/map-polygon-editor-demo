@@ -12,7 +12,7 @@
     "@electron-toolkit/preload": "^3.0.1",
     "@electron-toolkit/utils": "^3.0.0",
     "leaflet": "^1.9.4",
-    "map-polygon-editor": "file:../map-polygon-editor"
+    "map-polygon-editor": "github:SeijiShii/map-polygon-editor"
   },
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^1.0.1",

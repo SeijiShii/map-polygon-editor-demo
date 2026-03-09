@@ -1,177 +1,169 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   MapPolygonEditor,
-  type Area,
-  type AreaLevel,
-  type AreaID,
+  type MapPolygon,
+  type PolygonID,
   type DraftShape,
   createDraft,
   addPoint,
-  closeDraft
-} from 'map-polygon-editor'
-import { IpcStorageAdapter } from './lib/ipcStorageAdapter'
-import MapCanvas from './components/MapCanvas'
-import AreaPanel from './components/AreaPanel'
-
-// ---------------------------------------------------------------------------
-// Area level configuration (hardcoded for demo)
-// ---------------------------------------------------------------------------
-
-const AREA_LEVELS: AreaLevel[] = [
-  { key: 'country', name: '国', parent_level_key: null, description: '国レベル' },
-  { key: 'prefecture', name: '都道府県', parent_level_key: 'country', description: '都道府県レベル' },
-  { key: 'city', name: '市区町村', parent_level_key: 'prefecture', description: '市区町村レベル' }
-]
+  closeDraft,
+} from "map-polygon-editor";
+import { IpcStorageAdapter } from "./lib/ipcStorageAdapter";
+import MapCanvas from "./components/MapCanvas";
+import PolygonPanel from "./components/PolygonPanel";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-type AppMode = 'idle' | 'drawing' | 'saving'
+type AppMode = "idle" | "drawing" | "saving";
 
 // ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
 
 export default function App() {
-  const editorRef = useRef<MapPolygonEditor | null>(null)
+  const editorRef = useRef<MapPolygonEditor | null>(null);
 
-  const [initialized, setInitialized] = useState(false)
-  const [initError, setInitError] = useState<string | null>(null)
-  const [mode, setMode] = useState<AppMode>('idle')
-  const [draft, setDraft] = useState<DraftShape>(createDraft())
-  const [areas, setAreas] = useState<Area[]>([])
-  const [canUndo, setCanUndo] = useState(false)
-  const [canRedo, setCanRedo] = useState(false)
+  const [initialized, setInitialized] = useState(false);
+  const [initError, setInitError] = useState<string | null>(null);
+  const [mode, setMode] = useState<AppMode>("idle");
+  const [draft, setDraft] = useState<DraftShape>(createDraft());
+  const [polygons, setPolygons] = useState<MapPolygon[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   // ---- Initialize editor once ----
   useEffect(() => {
-    const adapter = new IpcStorageAdapter()
+    const adapter = new IpcStorageAdapter();
     const editor = new MapPolygonEditor({
       storageAdapter: adapter,
-      areaLevels: AREA_LEVELS
-    })
-    editorRef.current = editor
+    });
+    editorRef.current = editor;
 
     editor
       .initialize()
       .then(() => {
-        setAreas(editor.getAllAreas())
-        setCanUndo(editor.canUndo())
-        setCanRedo(editor.canRedo())
-        setInitialized(true)
+        setPolygons(editor.getAllPolygons());
+        setCanUndo(editor.canUndo());
+        setCanRedo(editor.canRedo());
+        setInitialized(true);
       })
       .catch((e: unknown) => {
-        setInitError(String(e))
-      })
-  }, [])
+        setInitError(String(e));
+      });
+  }, []);
 
   // ---- Helpers ----
 
-  const refreshAreas = useCallback(() => {
-    const editor = editorRef.current
-    if (!editor) return
-    setAreas(editor.getAllAreas())
-    setCanUndo(editor.canUndo())
-    setCanRedo(editor.canRedo())
-  }, [])
+  const refreshState = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    setPolygons(editor.getAllPolygons());
+    setCanUndo(editor.canUndo());
+    setCanRedo(editor.canRedo());
+  }, []);
 
   // ---- Drawing ----
 
   const handleStartDrawing = useCallback(() => {
-    setDraft(createDraft())
-    setMode('drawing')
-  }, [])
+    setDraft(createDraft());
+    setMode("drawing");
+  }, []);
 
   const handleMapClick = useCallback(
     (lat: number, lng: number) => {
-      if (mode !== 'drawing') return
-      setDraft((prev) => addPoint(prev, { lat, lng }))
+      if (mode !== "drawing") return;
+      setDraft((prev) => addPoint(prev, { lat, lng }));
     },
-    [mode]
-  )
+    [mode],
+  );
 
   const handleCloseDraft = useCallback(() => {
     setDraft((prev) => {
-      if (prev.points.length < 3) return prev
-      return closeDraft(prev)
-    })
-    setMode('saving')
-  }, [])
+      if (prev.points.length < 3) return prev;
+      return closeDraft(prev);
+    });
+    setMode("saving");
+  }, []);
 
   const handleCancel = useCallback(() => {
-    setDraft(createDraft())
-    setMode('idle')
-  }, [])
+    setDraft(createDraft());
+    setMode("idle");
+  }, []);
 
   // ---- Save ----
 
-  const handleSaveArea = useCallback(
-    async (name: string, levelKey: string, parentId?: AreaID) => {
-      const editor = editorRef.current
-      if (!editor || !draft.isClosed) return
+  const handleSavePolygon = useCallback(
+    async (name: string) => {
+      const editor = editorRef.current;
+      if (!editor || !draft.isClosed) return;
       try {
-        await editor.saveAsArea(draft, name, levelKey, parentId)
-        setDraft(createDraft())
-        setMode('idle')
-        refreshAreas()
+        await editor.saveAsPolygon(draft, name);
+        setDraft(createDraft());
+        setMode("idle");
+        refreshState();
       } catch (e) {
-        console.error('saveAsArea error:', e)
-        alert(String(e))
+        console.error("saveAsPolygon error:", e);
+        alert(String(e));
       }
     },
-    [draft, refreshAreas]
-  )
+    [draft, refreshState],
+  );
 
   // ---- Delete ----
 
-  const handleDeleteArea = useCallback(
-    async (id: AreaID) => {
-      const editor = editorRef.current
-      if (!editor) return
+  const handleDeletePolygon = useCallback(
+    async (id: PolygonID) => {
+      const editor = editorRef.current;
+      if (!editor) return;
       try {
-        await editor.deleteArea(id)
-        refreshAreas()
+        await editor.deletePolygon(id);
+        refreshState();
       } catch (e) {
-        console.error('deleteArea error:', e)
-        alert(String(e))
+        console.error("deletePolygon error:", e);
+        alert(String(e));
       }
     },
-    [refreshAreas]
-  )
+    [refreshState],
+  );
 
   // ---- Undo / Redo ----
 
   const handleUndo = useCallback(() => {
-    const editor = editorRef.current
-    if (!editor) return
-    editor.undo()
-    refreshAreas()
-  }, [refreshAreas])
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.undo();
+    refreshState();
+  }, [refreshState]);
 
   const handleRedo = useCallback(() => {
-    const editor = editorRef.current
-    if (!editor) return
-    editor.redo()
-    refreshAreas()
-  }, [refreshAreas])
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.redo();
+    refreshState();
+  }, [refreshState]);
 
   // ---- Render ----
 
   if (!initialized && !initError) {
-    return <div className="initializing">初期化中...</div>
+    return <div className="initializing">初期化中...</div>;
   }
 
   if (initError) {
-    return <div className="initializing" style={{ color: '#e74c3c' }}>初期化エラー: {initError}</div>
+    return (
+      <div className="initializing" style={{ color: "#e74c3c" }}>
+        初期化エラー: {initError}
+      </div>
+    );
   }
 
   const modeHint =
-    mode === 'drawing'
+    mode === "drawing"
       ? `描画モード — 地図をクリックして頂点を追加（${draft.points.length} 点）。3点以上で「閉じて保存」が有効になります。`
-      : mode === 'saving'
-      ? '保存モード — 右パネルでエリア名・レベルを入力して保存してください。'
-      : null
+      : mode === "saving"
+        ? "保存モード — 右パネルでポリゴン名を入力して保存してください。"
+        : null;
 
   return (
     <div className="app">
@@ -179,12 +171,12 @@ export default function App() {
       <div className="toolbar">
         <span className="toolbar-title">Map Polygon Editor Demo</span>
         <div className="toolbar-actions">
-          {mode === 'idle' && (
+          {mode === "idle" && (
             <button className="btn-success" onClick={handleStartDrawing}>
-              ＋ 新しいエリアを描画
+              ＋ 新しいポリゴンを描画
             </button>
           )}
-          {mode === 'drawing' && (
+          {mode === "drawing" && (
             <>
               <button
                 className="btn-success"
@@ -198,7 +190,7 @@ export default function App() {
               </button>
             </>
           )}
-          {mode === 'saving' && (
+          {mode === "saving" && (
             <button className="btn-danger" onClick={handleCancel}>
               ✕ キャンセル
             </button>
@@ -218,21 +210,19 @@ export default function App() {
       {/* Main content */}
       <div className="content">
         <MapCanvas
-          areas={areas}
-          areaLevels={AREA_LEVELS}
-          draft={mode !== 'idle' ? draft : null}
+          polygons={polygons}
+          draft={mode !== "idle" ? draft : null}
           mode={mode}
           onMapClick={handleMapClick}
         />
-        <AreaPanel
+        <PolygonPanel
           mode={mode}
-          areas={areas}
-          areaLevels={AREA_LEVELS}
-          onSaveArea={handleSaveArea}
+          polygons={polygons}
+          onSavePolygon={handleSavePolygon}
           onCancelSave={handleCancel}
-          onDeleteArea={handleDeleteArea}
+          onDeletePolygon={handleDeletePolygon}
         />
       </div>
     </div>
-  )
+  );
 }
